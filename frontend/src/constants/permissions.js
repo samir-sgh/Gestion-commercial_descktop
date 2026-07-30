@@ -1,0 +1,51 @@
+export const ROLES = [
+  { value: 'ADMIN', label: 'Administrateur' },
+  { value: 'GESTIONNAIRE_COMMERCIAL', label: 'Gestionnaire commercial' },
+  { value: 'GESTIONNAIRE_STOCK', label: 'Gestionnaire stock' },
+  { value: 'COMPTABLE', label: 'Comptable' },
+  { value: 'VENDEUR', label: 'Vendeur' },
+];
+
+export const PERMISSIONS = [
+  { key: 'dashboard', label: 'Dashboard', group: 'Pilotage' },
+  { key: 'rapports', label: 'Rapports', group: 'Pilotage' },
+  { key: 'finance', label: 'Finance / comptabilité', group: 'Pilotage' },
+  { key: 'clients', label: 'Clients', group: 'CRM & ventes' },
+  { key: 'clients.create', label: 'Clients - création', group: 'CRM & ventes' },
+  { key: 'clients.update', label: 'Clients - modification', group: 'CRM & ventes' },
+  { key: 'crm', label: 'CRM', group: 'CRM & ventes' },
+  { key: 'crm.opportunity', label: 'CRM - opportunités', group: 'CRM & ventes' },
+  { key: 'crm.reminder', label: 'CRM - relances', group: 'CRM & ventes' },
+  { key: 'caisse', label: 'Caisse', group: 'CRM & ventes' },
+  { key: 'devis', label: 'Devis', group: 'CRM & ventes' },
+  { key: 'factures', label: 'Factures', group: 'CRM & ventes' },
+  { key: 'factures.create', label: 'Factures - création', group: 'CRM & ventes' },
+  { key: 'factures.payment', label: 'Factures - paiement', group: 'CRM & ventes' },
+  { key: 'produits', label: 'Produits', group: 'Stock & opérations' },
+  { key: 'stock', label: 'Stock', group: 'Stock & opérations' },
+  { key: 'stock.movement', label: 'Stock - mouvement', group: 'Stock & opérations' },
+  { key: 'stock.inventory', label: 'Inventaire', group: 'Stock & opérations' },
+  { key: 'stock.locations', label: 'Emplacements', group: 'Stock & opérations' },
+  { key: 'stock.lots', label: 'Lots / séries', group: 'Stock & opérations' },
+  { key: 'stock.picking', label: 'Picking', group: 'Stock & opérations' },
+  { key: 'achats', label: 'Achats', group: 'Achats & qualité' },
+  { key: 'achats.validate', label: 'Achats - validation', group: 'Achats & qualité' },
+  { key: 'quality', label: 'Qualité', group: 'Achats & qualité' },
+  { key: 'quality.corrective', label: 'Actions correctives', group: 'Achats & qualité' },
+  { key: 'production', label: 'Production', group: 'Production & maintenance' },
+  { key: 'production.validate', label: 'Production - validation OF', group: 'Production & maintenance' },
+  { key: 'maintenance', label: 'Maintenance / GMAO', group: 'Production & maintenance' },
+  { key: 'maintenance.close', label: 'Maintenance - clôture', group: 'Production & maintenance' },
+  { key: 'notifications', label: 'Notifications', group: 'Collaboration' },
+  { key: 'messages', label: 'Messagerie interne', group: 'Collaboration' },
+  { key: 'parametres', label: 'Paramètres', group: 'Administration' },
+  { key: 'utilisateurs', label: 'Utilisateurs', group: 'Administration' },
+  { key: 'security.audit', label: 'Sécurité - audit', group: 'Administration' },
+  { key: 'security.restore', label: 'Sécurité - restauration', group: 'Administration' },
+];
+
+export const PERMISSION_GROUPS = [...new Set(PERMISSIONS.map((permission) => permission.group))]
+  .map((group) => ({
+    group,
+    permissions: PERMISSIONS.filter((permission) => permission.group === group),
+  }));
