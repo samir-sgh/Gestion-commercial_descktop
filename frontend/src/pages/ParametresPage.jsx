@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Save, Lock, Bell, User, Building, Palette, Database, Loader2, Shield, Printer } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import useAuthStore from '../store/authStore';
 import useSettingsStore from '../store/settingsStore';
-import { PRINT_LAYOUTS, normalizePrintBlocks } from '../utils/printTemplates';
+import { normalizePrintBlocks } from '../utils/printTemplates';
 import parametresApi from '../api/parametres';
 import permissionsApi from '../api/permissions';
 import { PERMISSION_GROUPS, PERMISSIONS, ROLES } from '../constants/permissions';
 import toast from 'react-hot-toast';
-import PrintTemplatePreview from '../components/print/PrintTemplatePreview';
 
 export default function ParametresPage() {
   const { user, changePassword, refreshPermissions } = useAuthStore();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('general');
   const [saving, setSaving] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
@@ -379,116 +380,62 @@ export default function ParametresPage() {
 
             {activeTab === 'impression' && (
                 <div className="space-y-6 animate-fade-in">
-                    <div className="rounded-3xl border border-primary-100 bg-gradient-to-br from-primary-50 via-white to-accent-50 p-6 shadow-sm">
-                        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                            <div className="max-w-2xl">
-                                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary-600">Éditeur d’impression</p>
-                                <h2 className="mt-2 text-2xl font-bold text-gray-900">Personnalisez vos documents</h2>
-                                <p className="mt-2 text-sm text-gray-600">Choisissez un modèle, déplacez le logo et masquez les blocs que vous ne voulez pas imprimer pour chaque type de document.</p>
+                    <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
+                        <div className="flex flex-col gap-4 border-b border-slate-200 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+                            <div>
+                                <p className="text-xs font-bold uppercase tracking-[0.35em] text-primary-600">Impression</p>
+                                <h2 className="mt-2 text-2xl font-black text-slate-900">Gestion des modèles d'impression</h2>
+                                <p className="mt-2 max-w-2xl text-sm text-slate-600">Choisissez le document et ouvrez l'éditeur complet dans la page dédiée.</p>
                             </div>
-                            <div className="flex gap-2">
-                                {['facture', 'devis', 'bc', 'br'].map((doc) => (
-                                  <button
-                                    key={doc}
-                                    type="button"
-                                    onClick={() => setPrintDocPreview(doc)}
-                                    className={`rounded-2xl border px-4 py-2 text-sm font-medium transition-colors ${printDocPreview === doc ? 'border-primary-200 bg-primary-600 text-white shadow-sm' : 'border-white/70 bg-white text-gray-700 hover:bg-gray-50'}`}
-                                  >
-                                    {doc === 'facture' ? 'Facture' : doc === 'devis' ? 'Devis' : doc === 'bc' ? 'Commande' : 'Réception'}
-                                  </button>
-                                ))}
-                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => navigate(`/parametres/impression?doc=${printDocPreview}`)}
+                                className="rounded-full bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
+                            >
+                                Ouvrir l'éditeur
+                            </button>
                         </div>
-                    </div>
 
-                    <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-                        <PrintTemplatePreview
-                          layout={generalParams[`print_template_${printDocPreview}`] || 'standard'}
-                          logoPosition={generalParams.print_logo_position || 'left'}
-                          onLogoPositionChange={(position) => setGeneralParams({ ...generalParams, print_logo_position: position })}
-                          blocks={normalizePrintBlocks(generalParams[`print_blocks_${printDocPreview}`])}
-                          title={printDocPreview === 'facture' ? 'FACTURE' : printDocPreview === 'devis' ? 'DEVIS' : printDocPreview === 'bc' ? 'BON DE COMMANDE' : 'BON DE RÉCEPTION'}
-                          companyName={generalParams.nom_entreprise}
-                        />
-
-                        <div className="space-y-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div className="space-y-1 md:col-span-2">
-                                    <label className="label">Modèle du document</label>
-                                    <select className="input h-12" value={generalParams[`print_template_${printDocPreview}`] || 'standard'} onChange={(event) => setGeneralParams({ ...generalParams, [`print_template_${printDocPreview}`]: event.target.value })}>
-                                        {PRINT_LAYOUTS.map((layout) => (
-                                          <option key={layout} value={layout}>{layout.charAt(0).toUpperCase() + layout.slice(1)}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="label">Position logo</label>
-                                    <select className="input h-12" value={generalParams.print_logo_position || 'left'} onChange={(event) => setGeneralParams({ ...generalParams, print_logo_position: event.target.value })}>
-                                        <option value="left">Gauche</option>
-                                        <option value="center">Centre</option>
-                                        <option value="right">Droite</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                <div className="flex items-center justify-between gap-4">
-                                    <div>
-                                        <h3 className="text-sm font-semibold text-gray-900">Blocs visibles</h3>
-                                        <p className="text-xs text-gray-500">Activez ou masquez chaque partie du document.</p>
-                                    </div>
-                                    <span className="badge bg-white text-slate-600 border border-slate-200">{printDocPreview.toUpperCase()}</span>
+                        <div className="overflow-x-auto">
+                            <div className="min-w-[760px]">
+                                <div className="grid grid-cols-[1.25fr_1fr_auto] gap-4 border-b border-slate-200 bg-slate-50 px-6 py-4 text-xs font-bold uppercase tracking-[0.22em] text-slate-500">
+                                    <div>Document</div>
+                                    <div>Modèle</div>
+                                    <div className="text-right">Action</div>
                                 </div>
 
-                                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                    {[
-                                      { key: 'company', label: 'Bloc société' },
-                                      { key: 'client', label: 'Client / fournisseur' },
-                                      { key: 'meta', label: 'Références' },
-                                      { key: 'notes', label: 'Notes' },
-                                      { key: 'table', label: 'Tableau des lignes' },
-                                      { key: 'totals', label: 'Totaux' },
-                                      { key: 'bank', label: 'Détails bancaires' },
-                                      { key: 'footer', label: 'Pied de page' },
-                                    ].map((block) => (
-                                      <ToggleBlock
-                                        key={block.key}
-                                        label={block.label}
-                                        desc="Afficher à l’impression"
-                                        checked={normalizePrintBlocks(generalParams[`print_blocks_${printDocPreview}`])[block.key] !== false}
-                                        onChange={(value) => {
-                                          const next = normalizePrintBlocks(generalParams[`print_blocks_${printDocPreview}`]);
-                                          setGeneralParams({
-                                            ...generalParams,
-                                            [`print_blocks_${printDocPreview}`]: { ...next, [block.key]: value },
-                                          });
-                                        }}
-                                      />
-                                    ))}
-                                </div>
-                            </div>
+                                {[
+                                    { id: 'facture', label: 'Facture' },
+                                    { id: 'devis', label: 'Devis' },
+                                    { id: 'bc', label: 'Bon de commande' },
+                                    { id: 'br', label: 'Bon de réception' },
+                                ].map((doc) => {
+                                    const model = mapPrintLayout(generalParams[`print_template_${doc.id}`]);
+                                    const isActive = printDocPreview === doc.id;
+                                    return (
+                                        <div key={doc.id} className={`grid grid-cols-[1.25fr_1fr_auto] items-center gap-4 px-6 py-4 ${isActive ? 'bg-primary-50' : 'bg-white'} border-b border-slate-200 last:border-b-0`}>
+                                            <button type="button" onClick={() => setPrintDocPreview(doc.id)} className="text-left">
+                                                <p className={`text-sm font-semibold ${isActive ? 'text-primary-800' : 'text-slate-900'}`}>{doc.label}</p>
+                                                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">{doc.id}</p>
+                                            </button>
 
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div className="space-y-1 md:col-span-2">
-                                    <label className="label">Note d’en-tête</label>
-                                    <input type="text" className="input h-12" value={generalParams.print_header_note || ''} onChange={e => setGeneralParams({...generalParams, print_header_note: e.target.value})} placeholder="Ex: TVA non applicable selon le statut de la société" />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="label">Banque</label>
-                                    <input type="text" className="input h-12" value={generalParams.bank_name || ''} onChange={e => setGeneralParams({...generalParams, bank_name: e.target.value})} placeholder="Nom de la banque" />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="label">IBAN</label>
-                                    <input type="text" className="input h-12" value={generalParams.bank_iban || ''} onChange={e => setGeneralParams({...generalParams, bank_iban: e.target.value})} placeholder="IBAN" />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="label">SWIFT / BIC</label>
-                                    <input type="text" className="input h-12" value={generalParams.bank_swift || ''} onChange={e => setGeneralParams({...generalParams, bank_swift: e.target.value})} placeholder="SWIFT / BIC" />
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="label">Pied de page</label>
-                                    <textarea className="input h-12 min-h-[48px]" rows={2} value={generalParams.print_footer || ''} onChange={e => setGeneralParams({...generalParams, print_footer: e.target.value})} />
-                                </div>
+                                            <div>
+                                                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${model === 'premium' ? 'bg-amber-100 text-amber-800' : model === 'compact' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-700'}`}>{model}</span>
+                                            </div>
+
+                                            <div className="text-right">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => navigate(`/parametres/impression?doc=${doc.id}`)}
+                                                    className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${isActive ? 'bg-primary-600 text-white hover:bg-primary-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                                                >
+                                                    Ouvrir
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     </div>
@@ -787,6 +734,7 @@ export default function ParametresPage() {
             )}
         </div>
       </div>
+
     </div>
   );
 }

@@ -52,6 +52,7 @@ import MaintenancePage from './pages/MaintenancePage';
 import QualitePage from './pages/QualitePage';
 import NotificationsPage from './pages/NotificationsPage';
 import AuditSecurityPage from './pages/AuditSecurityPage';
+import PrintDesignerPage from './pages/PrintDesignerPage';
 
 // Settings & Users
 import ParametresPage from './pages/ParametresPage';
@@ -191,6 +192,15 @@ export default function App() {
           {/* Profile */}
           <Route path="/profil" element={<ProfilPage />} />
         </Route>
+
+        <Route
+          path="/parametres/impression"
+          element={
+            <ProtectedRoute roles={['ADMIN']} permission="parametres">
+              <PrintDesignerPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Redirects */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

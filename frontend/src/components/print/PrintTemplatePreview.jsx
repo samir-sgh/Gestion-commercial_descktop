@@ -24,10 +24,10 @@ export default function PrintTemplatePreview({
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{layout}</span>
       </div>
 
-      <div className="mx-auto max-w-[520px] rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <div className="mx-auto w-full max-w-[760px] rounded-2xl border border-slate-200 bg-slate-50 p-5">
         <div className="grid grid-cols-3 gap-2">
           {positions.map((position) => (
-              <button
+            <button
               key={position}
               type="button"
               onDragOver={(event) => event.preventDefault()}
@@ -40,7 +40,7 @@ export default function PrintTemplatePreview({
           ))}
         </div>
 
-        <div className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
+        <div className="mt-4 rounded-2xl bg-white p-5 shadow-sm">
           <div className={`mb-4 flex items-start gap-3 ${logoPosition === 'center' ? 'justify-center text-center' : logoPosition === 'right' ? 'justify-between' : ''}`}>
             <div className={`flex ${logoPosition === 'center' ? 'items-center' : 'items-start'} gap-3 ${logoPosition === 'right' ? 'order-2' : ''}`}>
               <div
