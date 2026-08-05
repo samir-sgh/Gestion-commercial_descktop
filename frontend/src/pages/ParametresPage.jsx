@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Save, Lock, Bell, User, Building, Palette, Database, Loader2, Shield } from 'lucide-react';
+import { Save, Lock, Bell, User, Building, Palette, Database, Loader2, Shield, Printer } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import useAuthStore from '../store/authStore';
 import useSettingsStore from '../store/settingsStore';
+import { PRINT_LAYOUTS, normalizePrintBlocks } from '../utils/printTemplates';
 import parametresApi from '../api/parametres';
 import permissionsApi from '../api/permissions';
 import { PERMISSION_GROUPS, PERMISSIONS, ROLES } from '../constants/permissions';
 import toast from 'react-hot-toast';
+import PrintTemplatePreview from '../components/print/PrintTemplatePreview';
 
 export default function ParametresPage() {
   const { user, changePassword, refreshPermissions } = useAuthStore();
@@ -18,6 +20,7 @@ export default function ParametresPage() {
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
+  const [printDocPreview, setPrintDocPreview] = useState('facture');
 
   const { 
       general: generalParams, updateGeneral: setGeneralParams,
@@ -57,9 +60,18 @@ export default function ParametresPage() {
         numbering_bc_next: values.numbering_bc_next || '1',
         numbering_br_prefix: values.numbering_br_prefix || 'BR',
         numbering_br_next: values.numbering_br_next || '1',
-        print_template_facture: values.print_template_facture || 'standard',
-        print_template_devis: values.print_template_devis || 'standard',
-        print_template_ticket: values.print_template_ticket || 'compact',
+        bank_name: values.bank_name || '',
+        bank_iban: values.bank_iban || '',
+        bank_swift: values.bank_swift || '',
+        print_header_note: values.print_header_note || '',
+        print_logo_position: values.print_logo_position || 'left',
+        print_template_facture: mapPrintLayout(values.print_template_facture),
+        print_template_devis: mapPrintLayout(values.print_template_devis),
+        print_template_ticket: mapPrintLayout(values.print_template_ticket, 'compact'),
+        print_blocks_facture: normalizePrintBlocks(values.print_blocks_facture),
+        print_blocks_devis: normalizePrintBlocks(values.print_blocks_devis),
+        print_blocks_bc: normalizePrintBlocks(values.print_blocks_bc),
+        print_blocks_br: normalizePrintBlocks(values.print_blocks_br),
         print_footer: values.print_footer || 'Merci pour votre confiance',
       });
     } catch (error) {
@@ -137,9 +149,18 @@ export default function ParametresPage() {
         numbering_bc_next: String(generalParams.numbering_bc_next || '1'),
         numbering_br_prefix: generalParams.numbering_br_prefix || 'BR',
         numbering_br_next: String(generalParams.numbering_br_next || '1'),
-        print_template_facture: generalParams.print_template_facture || 'standard',
-        print_template_devis: generalParams.print_template_devis || 'standard',
-        print_template_ticket: generalParams.print_template_ticket || 'compact',
+        bank_name: generalParams.bank_name || '',
+        bank_iban: generalParams.bank_iban || '',
+        bank_swift: generalParams.bank_swift || '',
+        print_header_note: generalParams.print_header_note || '',
+        print_logo_position: generalParams.print_logo_position || 'left',
+        print_template_facture: mapPrintLayout(generalParams.print_template_facture),
+        print_template_devis: mapPrintLayout(generalParams.print_template_devis),
+        print_template_ticket: mapPrintLayout(generalParams.print_template_ticket, 'compact'),
+        print_blocks_facture: JSON.stringify(normalizePrintBlocks(generalParams.print_blocks_facture)),
+        print_blocks_devis: JSON.stringify(normalizePrintBlocks(generalParams.print_blocks_devis)),
+        print_blocks_bc: JSON.stringify(normalizePrintBlocks(generalParams.print_blocks_bc)),
+        print_blocks_br: JSON.stringify(normalizePrintBlocks(generalParams.print_blocks_br)),
         print_footer: generalParams.print_footer || '',
       });
       window.dispatchEvent(new Event('settings-updated'));
@@ -223,6 +244,7 @@ export default function ParametresPage() {
 
   const tabs = [
       { id: 'general', label: 'Général', icon: Building },
+      { id: 'impression', label: 'Impression', icon: Printer },
       { id: 'apparence', label: 'Apparence', icon: Palette },
       { id: 'notifications', label: 'Notifications', icon: Bell },
       { id: 'securite', label: 'Sécurité', icon: Lock },
@@ -352,21 +374,126 @@ export default function ParametresPage() {
                         <NumberingFields label="Réceptions" prefixKey="numbering_br_prefix" nextKey="numbering_br_next" generalParams={generalParams} setGeneralParams={setGeneralParams} />
                     </div>
 
-                    <div className="border-b border-gray-100 pb-4 pt-6">
-                        <h2 className="text-xl font-semibold text-gray-900">Modèles d’impression</h2>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <PrintTemplateSelect label="Facture" field="print_template_facture" generalParams={generalParams} setGeneralParams={setGeneralParams} />
-                        <PrintTemplateSelect label="Devis" field="print_template_devis" generalParams={generalParams} setGeneralParams={setGeneralParams} />
-                        <PrintTemplateSelect label="Ticket" field="print_template_ticket" generalParams={generalParams} setGeneralParams={setGeneralParams} />
-                        <div className="space-y-1 md:col-span-3">
-                            <label className="label">Pied de page impression</label>
-                            <textarea className="input" rows={3} value={generalParams.print_footer || ''} onChange={e => setGeneralParams({...generalParams, print_footer: e.target.value})} />
-                        </div>
-                    </div>
                  </div>
              )}
+
+            {activeTab === 'impression' && (
+                <div className="space-y-6 animate-fade-in">
+                    <div className="rounded-3xl border border-primary-100 bg-gradient-to-br from-primary-50 via-white to-accent-50 p-6 shadow-sm">
+                        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                            <div className="max-w-2xl">
+                                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary-600">Éditeur d’impression</p>
+                                <h2 className="mt-2 text-2xl font-bold text-gray-900">Personnalisez vos documents</h2>
+                                <p className="mt-2 text-sm text-gray-600">Choisissez un modèle, déplacez le logo et masquez les blocs que vous ne voulez pas imprimer pour chaque type de document.</p>
+                            </div>
+                            <div className="flex gap-2">
+                                {['facture', 'devis', 'bc', 'br'].map((doc) => (
+                                  <button
+                                    key={doc}
+                                    type="button"
+                                    onClick={() => setPrintDocPreview(doc)}
+                                    className={`rounded-2xl border px-4 py-2 text-sm font-medium transition-colors ${printDocPreview === doc ? 'border-primary-200 bg-primary-600 text-white shadow-sm' : 'border-white/70 bg-white text-gray-700 hover:bg-gray-50'}`}
+                                  >
+                                    {doc === 'facture' ? 'Facture' : doc === 'devis' ? 'Devis' : doc === 'bc' ? 'Commande' : 'Réception'}
+                                  </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+                        <PrintTemplatePreview
+                          layout={generalParams[`print_template_${printDocPreview}`] || 'standard'}
+                          logoPosition={generalParams.print_logo_position || 'left'}
+                          onLogoPositionChange={(position) => setGeneralParams({ ...generalParams, print_logo_position: position })}
+                          blocks={normalizePrintBlocks(generalParams[`print_blocks_${printDocPreview}`])}
+                          title={printDocPreview === 'facture' ? 'FACTURE' : printDocPreview === 'devis' ? 'DEVIS' : printDocPreview === 'bc' ? 'BON DE COMMANDE' : 'BON DE RÉCEPTION'}
+                          companyName={generalParams.nom_entreprise}
+                        />
+
+                        <div className="space-y-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                <div className="space-y-1 md:col-span-2">
+                                    <label className="label">Modèle du document</label>
+                                    <select className="input h-12" value={generalParams[`print_template_${printDocPreview}`] || 'standard'} onChange={(event) => setGeneralParams({ ...generalParams, [`print_template_${printDocPreview}`]: event.target.value })}>
+                                        {PRINT_LAYOUTS.map((layout) => (
+                                          <option key={layout} value={layout}>{layout.charAt(0).toUpperCase() + layout.slice(1)}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="label">Position logo</label>
+                                    <select className="input h-12" value={generalParams.print_logo_position || 'left'} onChange={(event) => setGeneralParams({ ...generalParams, print_logo_position: event.target.value })}>
+                                        <option value="left">Gauche</option>
+                                        <option value="center">Centre</option>
+                                        <option value="right">Droite</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                <div className="flex items-center justify-between gap-4">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-gray-900">Blocs visibles</h3>
+                                        <p className="text-xs text-gray-500">Activez ou masquez chaque partie du document.</p>
+                                    </div>
+                                    <span className="badge bg-white text-slate-600 border border-slate-200">{printDocPreview.toUpperCase()}</span>
+                                </div>
+
+                                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {[
+                                      { key: 'company', label: 'Bloc société' },
+                                      { key: 'client', label: 'Client / fournisseur' },
+                                      { key: 'meta', label: 'Références' },
+                                      { key: 'notes', label: 'Notes' },
+                                      { key: 'table', label: 'Tableau des lignes' },
+                                      { key: 'totals', label: 'Totaux' },
+                                      { key: 'bank', label: 'Détails bancaires' },
+                                      { key: 'footer', label: 'Pied de page' },
+                                    ].map((block) => (
+                                      <ToggleBlock
+                                        key={block.key}
+                                        label={block.label}
+                                        desc="Afficher à l’impression"
+                                        checked={normalizePrintBlocks(generalParams[`print_blocks_${printDocPreview}`])[block.key] !== false}
+                                        onChange={(value) => {
+                                          const next = normalizePrintBlocks(generalParams[`print_blocks_${printDocPreview}`]);
+                                          setGeneralParams({
+                                            ...generalParams,
+                                            [`print_blocks_${printDocPreview}`]: { ...next, [block.key]: value },
+                                          });
+                                        }}
+                                      />
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <div className="space-y-1 md:col-span-2">
+                                    <label className="label">Note d’en-tête</label>
+                                    <input type="text" className="input h-12" value={generalParams.print_header_note || ''} onChange={e => setGeneralParams({...generalParams, print_header_note: e.target.value})} placeholder="Ex: TVA non applicable selon le statut de la société" />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="label">Banque</label>
+                                    <input type="text" className="input h-12" value={generalParams.bank_name || ''} onChange={e => setGeneralParams({...generalParams, bank_name: e.target.value})} placeholder="Nom de la banque" />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="label">IBAN</label>
+                                    <input type="text" className="input h-12" value={generalParams.bank_iban || ''} onChange={e => setGeneralParams({...generalParams, bank_iban: e.target.value})} placeholder="IBAN" />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="label">SWIFT / BIC</label>
+                                    <input type="text" className="input h-12" value={generalParams.bank_swift || ''} onChange={e => setGeneralParams({...generalParams, bank_swift: e.target.value})} placeholder="SWIFT / BIC" />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="label">Pied de page</label>
+                                    <textarea className="input h-12 min-h-[48px]" rows={2} value={generalParams.print_footer || ''} onChange={e => setGeneralParams({...generalParams, print_footer: e.target.value})} />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {activeTab === 'apparence' && (
                 <div className="card space-y-6 p-6 animate-fade-in">
@@ -699,12 +826,18 @@ function PrintTemplateSelect({ label, field, generalParams, setGeneralParams }) 
   return (
     <div className="space-y-1">
       <label className="label">Modèle {label}</label>
-      <select className="input" value={generalParams[field] || 'standard'} onChange={(event) => setGeneralParams({ ...generalParams, [field]: event.target.value })}>
+      <select className="input" value={mapPrintLayout(generalParams[field])} onChange={(event) => setGeneralParams({ ...generalParams, [field]: event.target.value })}>
         <option value="standard">Standard</option>
         <option value="compact">Compact</option>
-        <option value="moderne">Moderne</option>
-        <option value="classique">Classique</option>
+        <option value="premium">Premium</option>
       </select>
     </div>
   );
+}
+
+function mapPrintLayout(value, fallback = 'standard') {
+  if (['standard', 'compact', 'premium'].includes(value)) return value;
+  if (value === 'moderne') return 'premium';
+  if (value === 'classique') return 'standard';
+  return fallback;
 }

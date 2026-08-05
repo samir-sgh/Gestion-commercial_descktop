@@ -180,6 +180,45 @@
     margin-bottom: 28mm !important;
   }
 
+  .invoice-print-header--compact {
+    margin-bottom: 18mm !important;
+  }
+
+  .invoice-print-header--premium {
+    padding-bottom: 5mm !important;
+    margin-bottom: 20mm !important;
+    border-bottom: 2px solid #1e56e6 !important;
+  }
+
+  .invoice-print-header--logo-center {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+
+  .invoice-print-header--logo-right {
+    flex-direction: row-reverse !important;
+  }
+
+  .invoice-print-company {
+    max-width: 95mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1.8mm !important;
+  }
+
+  .invoice-print-company--empty {
+    min-width: 1px !important;
+    min-height: 1px !important;
+  }
+
+  .invoice-print-company-logo {
+    max-width: 48mm !important;
+    max-height: 18mm !important;
+    object-fit: contain !important;
+    margin-bottom: 1mm !important;
+  }
+
   .invoice-print-header h2,
   .invoice-print-title h1 {
     margin: 0 !important;
@@ -188,6 +227,12 @@
 
   .invoice-print-header h2 {
     font-size: 13px !important;
+  }
+
+  .invoice-print-subtitle {
+    font-size: 9px !important;
+    color: #555 !important;
+    margin-top: 1mm !important;
   }
 
   .invoice-print-title h1 {
@@ -290,6 +335,24 @@
     font-size: 8px !important;
   }
 
+  .invoice-print-footer--compact {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .invoice-print-footer--premium {
+    border-top-width: 2px !important;
+  }
+
+  .invoice-print-footer-note {
+    grid-column: 1 / -1 !important;
+    border-top: 1px solid #ddd !important;
+    margin-top: 2mm !important;
+    padding-top: 3mm !important;
+    text-align: center !important;
+    font-size: 8px !important;
+    color: #444 !important;
+  }
+
   .document-print-area .card {
     box-shadow: none !important;
     border: 1px solid #ddd !important;
@@ -340,6 +403,19 @@
   .hide-on-print {
     display: none !important;
   }
+}
+
+.print-preview .invoice-print-company-logo {
+  max-width: 120px;
+}
+
+.print-preview--compact .invoice-print-company-logo {
+  max-width: 96px;
+}
+
+.print-preview--premium {
+  border-color: rgb(191 219 254);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
 }
 
 /* ─── Contrast Harmonization ──────────────────────────── */

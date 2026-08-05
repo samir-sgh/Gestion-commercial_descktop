@@ -1,13 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 420" fill="none">
-  <rect width="1600" height="420" rx="42" fill="#ffffff"/>
-  <g transform="translate(84 64)">
-    <circle cx="146" cy="146" r="110" stroke="#1E56E6" stroke-width="28" stroke-linecap="round" stroke-dasharray="548 112" transform="rotate(-18 146 146)"/>
-    <path d="M88 146c0-64 52-116 116-116 35 0 67 15 88 41" stroke="#10B981" stroke-width="30" stroke-linecap="round"/>
-    <path d="M278 87l-8 52-48 5" stroke="#10B981" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M307 146c0 64-52 116-116 116-64 0-116-52-116-116 0-64 52-116 116-116 15 0 29 3 42 7" stroke="#10B981" stroke-width="30" stroke-linecap="round"/>
-    <path d="M318 106c-13-92-91-164-186-164-106 0-192 86-192 192s86 192 192 192c74 0 139-41 173-102" stroke="#1E56E6" stroke-width="30" stroke-linecap="round"/>
-  </g>
-  <text x="430" y="252" font-family="Inter, Arial, sans-serif" font-size="162" font-weight="800" letter-spacing="-6">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 480" fill="none">
+  <text x="70" y="320" font-family="Inter, Arial, sans-serif" font-size="220" font-weight="800" letter-spacing="-10">
     <tspan fill="#1E56E6">Omni</tspan><tspan fill="#10B981">Gest</tspan>
   </text>
 </svg>

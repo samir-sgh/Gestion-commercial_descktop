@@ -8,9 +8,13 @@ import devisApi from '../api/devis';
 import StatusBadge, { DEVIS_STATUSES } from '../components/shared/StatusBadge';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
+import PrintableDocumentHeader from '../components/print/PrintableDocumentHeader';
+import PrintableDocumentFooter from '../components/print/PrintableDocumentFooter';
 import toast from 'react-hot-toast';
 import { cn } from '../lib/utils';
 import { formatMontant } from '../utils/formatters';
+import useSettingsStore from '../store/settingsStore';
+import { getPrintableDocConfig } from '../utils/printTemplates';
 
 export default function DevisDetailPage() {
   const { id } = useParams();
@@ -21,6 +25,7 @@ export default function DevisDetailPage() {
   const [dialogConfig, setDialogConfig] = useState(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [selectedStatut, setSelectedStatut] = useState('');
+  const company = useSettingsStore((state) => state.general);
 
   const getClientFullName = (client, fallbackId) => {
     if (!client) return `Client #${fallbackId}`;
@@ -98,6 +103,7 @@ export default function DevisDetailPage() {
   const validityDays = devis.date_emission && devis.date_validite
     ? Math.max(0, Math.round((new Date(devis.date_validite) - new Date(devis.date_emission)) / 86400000))
     : null;
+  const printConfig = getPrintableDocConfig(company, 'devis');
 
   return (
     <>
@@ -327,109 +333,90 @@ export default function DevisDetailPage() {
     </div>
     <div className="document-print-area print-only">
       <div className="invoice-print-sheet">
-        <header className="invoice-print-header">
-          <div>
-            <h2>Mon Entreprise</h2>
-            <p>22, Avenue Voltaire</p>
-            <p>13000 Marseille</p>
-            <p>N° Siret ou Siret : 1234567-8</p>
-            <p>N° TVA intra. : FRXX 999999999</p>
-          </div>
+        <PrintableDocumentHeader company={company} title="DEVIS" layout={printConfig.layout} logoPosition={printConfig.logoPosition} blocks={printConfig.blocks} />
 
-          <div className="invoice-print-title">
-            <h1>DEVIS</h1>
-          </div>
-        </header>
-
-        <section className="invoice-print-meta-row">
-          <div className="invoice-print-client">
-            <p className="font-bold">Client :</p>
-            <p className="font-bold">{clientName}</p>
-            {devis.client?.adresse && <p>{devis.client.adresse}</p>}
-            {[devis.client?.code_postal, devis.client?.ville].filter(Boolean).length > 0 && (
-              <p>{[devis.client?.code_postal, devis.client?.ville].filter(Boolean).join(' ')}</p>
+        {(printConfig.blocks.client !== false || printConfig.blocks.meta !== false) && (
+          <section className="invoice-print-meta-row">
+            {printConfig.blocks.client !== false && (
+              <div className="invoice-print-client">
+                <p className="font-bold">Client :</p>
+                <p className="font-bold">{clientName}</p>
+                {devis.client?.adresse && <p>{devis.client.adresse}</p>}
+                {[devis.client?.code_postal, devis.client?.ville].filter(Boolean).length > 0 && (
+                  <p>{[devis.client?.code_postal, devis.client?.ville].filter(Boolean).join(' ')}</p>
+                )}
+                {devis.client?.ice && <p>ICE : {devis.client.ice}</p>}
+              </div>
             )}
-            {devis.client?.ice && <p>ICE : {devis.client.ice}</p>}
-          </div>
 
-          <div className="invoice-print-meta">
-            <div><span>Date :</span><strong>{formatDate(devis.date_emission)}</strong></div>
-            <div><span>Numéro de devis :</span><strong>{devis.numero}</strong></div>
-            <div><span>Validité :</span><strong>{formatDate(devis.date_validite)}</strong></div>
-            <div><span>Délai :</span><strong>{validityDays !== null ? `${validityDays} jours` : '—'}</strong></div>
-            <div><span>Référence :</span><strong>{devis.id}</strong></div>
-          </div>
-        </section>
+            {printConfig.blocks.meta !== false && (
+              <div className="invoice-print-meta">
+                <div><span>Date :</span><strong>{formatDate(devis.date_emission)}</strong></div>
+                <div><span>Numéro de devis :</span><strong>{devis.numero}</strong></div>
+                <div><span>Validité :</span><strong>{formatDate(devis.date_validite)}</strong></div>
+                <div><span>Délai :</span><strong>{validityDays !== null ? `${validityDays} jours` : '—'}</strong></div>
+                {printConfig.blocks.reference !== false && <div><span>Référence :</span><strong>{devis.id}</strong></div>}
+              </div>
+            )}
+          </section>
+        )}
 
-        <section className="invoice-print-notes">
-          <p className="font-bold">Informations additionnelles :</p>
-          <p>{devis.notes_client || 'Prix valables pendant la durée indiquée sur le devis.'}</p>
-        </section>
+        {printConfig.blocks.notes !== false && (
+          <section className="invoice-print-notes">
+            <p className="font-bold">Informations additionnelles :</p>
+            <p>{devis.notes_client || 'Prix valables pendant la durée indiquée sur le devis.'}</p>
+          </section>
+        )}
 
-        <table className="invoice-print-table">
-          <thead>
-            <tr>
-              <th>Description</th>
-              <th>Quantité</th>
-              <th>Unité</th>
-              <th>Prix unitaire HT</th>
-              <th>% TVA</th>
-              <th>Total TVA</th>
-              <th>Total TTC</th>
-            </tr>
-          </thead>
-          <tbody>
-            {devis.lignes?.map((ligne) => {
-              const lineHt = Number(ligne.total_ht || 0);
-              const lineTva = Number(ligne.total_tva || lineHt * (Number(ligne.tva || 0) / 100));
-              const lineTtc = Number(ligne.total_ttc || lineHt + lineTva);
-
-              return (
-                <tr key={ligne.id}>
-                  <td>{ligne.produit?.reference ? `${ligne.produit.reference} - ` : ''}{ligne.description}</td>
-                  <td>{ligne.quantite}</td>
-                  <td>{ligne.produit?.unite_abreviation || ligne.unite_abreviation || 'pcs'}</td>
-                  <td>{formatMontant(ligne.prix_unitaire_ht)}</td>
-                  <td>{Number(ligne.tva || 0)} %</td>
-                  <td>{formatMontant(lineTva)}</td>
-                  <td>{formatMontant(lineTtc)}</td>
-                </tr>
-              );
-            })}
-            {Array.from({ length: Math.max(0, 8 - (devis.lignes?.length || 0)) }).map((_, index) => (
-              <tr key={`empty-${index}`} className="invoice-empty-row">
-                <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+        {printConfig.blocks.table !== false && (
+          <table className="invoice-print-table">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Quantité</th>
+                <th>Unité</th>
+                <th>Prix unitaire HT</th>
+                <th>% TVA</th>
+                <th>Total TVA</th>
+                <th>Total TTC</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {devis.lignes?.map((ligne) => {
+                const lineHt = Number(ligne.total_ht || 0);
+                const lineTva = Number(ligne.total_tva || lineHt * (Number(ligne.tva || 0) / 100));
+                const lineTtc = Number(ligne.total_ttc || lineHt + lineTva);
 
-        <section className="invoice-print-totals">
-          <div><span>Total HT</span><strong>{formatMontant(devis.total_ht)}</strong></div>
-          <div><span>Total TVA</span><strong>{formatMontant(devis.total_tva)}</strong></div>
-          <div className="invoice-print-grand-total"><span>Total TTC</span><strong>{formatMontant(devis.total_ttc)}</strong></div>
-        </section>
+                return (
+                  <tr key={ligne.id}>
+                    <td>{ligne.produit?.reference ? `${ligne.produit.reference} - ` : ''}{ligne.description}</td>
+                    <td>{ligne.quantite}</td>
+                    <td>{ligne.produit?.unite_abreviation || ligne.unite_abreviation || 'pcs'}</td>
+                    <td>{formatMontant(ligne.prix_unitaire_ht)}</td>
+                    <td>{Number(ligne.tva || 0)} %</td>
+                    <td>{formatMontant(lineTva)}</td>
+                    <td>{formatMontant(lineTtc)}</td>
+                  </tr>
+                );
+              })}
+              {Array.from({ length: Math.max(0, 8 - (devis.lignes?.length || 0)) }).map((_, index) => (
+                <tr key={`empty-${index}`} className="invoice-empty-row">
+                  <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
 
-        <footer className="invoice-print-footer">
-          <div>
-            <strong>Siège social</strong>
-            <p>Mon Entreprise</p>
-            <p>22, Avenue Voltaire</p>
-            <p>13000 Marseille</p>
-          </div>
-          <div>
-            <strong>Coordonnées</strong>
-            <p>Service commercial</p>
-            <p>Téléphone : +33 4 92 99 99 99</p>
-            <p>E-mail : contact@monentreprise.com</p>
-          </div>
-          <div>
-            <strong>Détails bancaires</strong>
-            <p>Banque NP Paribas</p>
-            <p>IBAN FR23 4112 4098 4098 23</p>
-            <p>SWIFT/BIC FRHHCCXX1001</p>
-          </div>
-        </footer>
+        {printConfig.blocks.totals !== false && (
+          <section className="invoice-print-totals">
+            <div><span>Total HT</span><strong>{formatMontant(devis.total_ht)}</strong></div>
+            <div><span>Total TVA</span><strong>{formatMontant(devis.total_tva)}</strong></div>
+            <div className="invoice-print-grand-total"><span>Total TTC</span><strong>{formatMontant(devis.total_ttc)}</strong></div>
+          </section>
+        )}
+
+        <PrintableDocumentFooter company={company} roleLabel="Coordonnées" contactLabel="Service commercial" contactValue={company?.telephone} blocks={printConfig.blocks} layout={printConfig.layout} />
       </div>
     </div>
     </>

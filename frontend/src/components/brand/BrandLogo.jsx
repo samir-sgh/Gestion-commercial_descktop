@@ -5,8 +5,8 @@ export default function BrandLogo({ compact = false, className = '' }) {
         src={compact ? '/omnigest-app-icon.svg' : '/omnigest-logo.svg'}
         alt="OmniGest"
         className={compact
-          ? 'h-11 w-11 shrink-0 rounded-2xl bg-white object-contain shadow-sm ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-800'
-          : 'h-11 w-auto max-w-[260px] shrink-0 object-contain'
+          ? 'h-12 w-12 shrink-0 rounded-2xl object-contain'
+          : 'h-12 w-auto max-w-[220px] shrink-0 object-contain'
         }
       />
     </div>

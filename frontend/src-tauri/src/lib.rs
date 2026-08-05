@@ -7,6 +7,7 @@ mod services;
 mod utils;
 
 use tauri::Manager;
+use tauri::image::Image;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -16,6 +17,10 @@ pub fn run() {
             let paths = db::init_database(app.handle())?;
 
             app.manage(paths);
+
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_icon(Image::from_bytes(include_bytes!("../icons/icon.png"))?)?;
+            }
 
             if cfg!(debug_assertions) {
                 app.handle().plugin(

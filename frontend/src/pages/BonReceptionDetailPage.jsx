@@ -6,7 +6,11 @@ import {
 import bonsReceptionApi from '../api/bonsReception';
 import StatusBadge from '../components/shared/StatusBadge';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
+import PrintableDocumentHeader from '../components/print/PrintableDocumentHeader';
+import PrintableDocumentFooter from '../components/print/PrintableDocumentFooter';
 import toast from 'react-hot-toast';
+import useSettingsStore from '../store/settingsStore';
+import { getPrintableDocConfig } from '../utils/printTemplates';
 
 export default function BonReceptionDetailPage() {
   const { id } = useParams();
@@ -16,6 +20,7 @@ export default function BonReceptionDetailPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [statutDraft, setStatutDraft] = useState('');
+  const company = useSettingsStore((state) => state.general);
 
   const fetchBr = async () => {
     try {
@@ -65,6 +70,7 @@ export default function BonReceptionDetailPage() {
 
   const formatDate = (dateStr) => dateStr ? new Intl.DateTimeFormat('fr-FR').format(new Date(dateStr)) : '—';
   const fournisseurName = br.fournisseur?.nom || `Fournisseur #${br.fournisseur_id}`;
+  const printConfig = getPrintableDocConfig(company, 'br');
 
   return (
     <>
@@ -196,92 +202,89 @@ export default function BonReceptionDetailPage() {
     </div>
     <div className="document-print-area print-only">
       <div className="invoice-print-sheet">
-        <header className="invoice-print-header">
-          <div>
-            <h2>Mon Entreprise</h2>
-            <p>22, Avenue Voltaire</p>
-            <p>13000 Marseille</p>
-            <p>N° Siret ou Siret : 1234567-8</p>
-            <p>N° TVA intra. : FRXX 999999999</p>
-          </div>
-          <div className="invoice-print-title">
-            <h1>BON DE RÉCEPTION</h1>
-          </div>
-        </header>
+        <PrintableDocumentHeader company={company} title="BON DE RÉCEPTION" layout={printConfig.layout} logoPosition={printConfig.logoPosition} blocks={printConfig.blocks} />
 
-        <section className="invoice-print-meta-row">
-          <div className="invoice-print-client">
-            <p className="font-bold">Fournisseur :</p>
-            <p className="font-bold">{fournisseurName}</p>
-            {br.fournisseur?.adresse && <p>{br.fournisseur.adresse}</p>}
-            {[br.fournisseur?.code_postal, br.fournisseur?.ville].filter(Boolean).length > 0 && (
-              <p>{[br.fournisseur?.code_postal, br.fournisseur?.ville].filter(Boolean).join(' ')}</p>
+        {(printConfig.blocks.client !== false || printConfig.blocks.meta !== false) && (
+          <section className="invoice-print-meta-row">
+            {printConfig.blocks.client !== false && (
+              <div className="invoice-print-client">
+                <p className="font-bold">Fournisseur :</p>
+                <p className="font-bold">{fournisseurName}</p>
+                {br.fournisseur?.adresse && <p>{br.fournisseur.adresse}</p>}
+                {[br.fournisseur?.code_postal, br.fournisseur?.ville].filter(Boolean).length > 0 && (
+                  <p>{[br.fournisseur?.code_postal, br.fournisseur?.ville].filter(Boolean).join(' ')}</p>
+                )}
+                {br.fournisseur?.ice && <p>ICE : {br.fournisseur.ice}</p>}
+              </div>
             )}
-            {br.fournisseur?.ice && <p>ICE : {br.fournisseur.ice}</p>}
-          </div>
-          <div className="invoice-print-meta">
-            <div><span>Date réception :</span><strong>{formatDate(br.date)}</strong></div>
-            <div><span>Numéro :</span><strong>{br.numero}</strong></div>
-            <div><span>Commande liée :</span><strong>{br.bon_commande_origine?.numero || '—'}</strong></div>
-            <div><span>Statut :</span><strong>{br.statut}</strong></div>
-            <div><span>Référence :</span><strong>{br.id}</strong></div>
-          </div>
-        </section>
+            {printConfig.blocks.meta !== false && (
+              <div className="invoice-print-meta">
+                <div><span>Date réception :</span><strong>{formatDate(br.date)}</strong></div>
+                <div><span>Numéro :</span><strong>{br.numero}</strong></div>
+                <div><span>Commande liée :</span><strong>{br.bon_commande_origine?.numero || '—'}</strong></div>
+                <div><span>Statut :</span><strong>{br.statut}</strong></div>
+                {printConfig.blocks.reference !== false && <div><span>Référence :</span><strong>{br.id}</strong></div>}
+              </div>
+            )}
+          </section>
+        )}
 
-        <section className="invoice-print-notes">
-          <p className="font-bold">Notes d'inspection :</p>
-          <p>{br.notes || 'Aucune note.'}</p>
-        </section>
+        {printConfig.blocks.notes !== false && (
+          <section className="invoice-print-notes">
+            <p className="font-bold">Notes d'inspection :</p>
+            <p>{br.notes || 'Aucune note.'}</p>
+          </section>
+        )}
 
-        <table className="invoice-print-table">
-          <thead>
-            <tr>
-              <th>Description</th>
-              <th>Qté attendue</th>
-              <th>Qté reçue</th>
-              <th>Écart</th>
-              <th>Statut ligne</th>
-            </tr>
-          </thead>
-          <tbody>
-            {br.lignes?.map((ligne) => {
-              const expected = Number(ligne.quantite_attendue || 0);
-              const received = Number(ligne.quantite_recue || 0);
-              const gap = expected > 0 ? received - expected : received;
-              const status = expected > 0 && received < expected
-                ? 'Partielle'
-                : expected > 0 && received > expected
-                  ? 'Surplus'
-                  : 'Conforme';
-
-              return (
-                <tr key={ligne.id}>
-                  <td>{ligne.produit_reference ? `${ligne.produit_reference} - ` : ''}{ligne.produit_nom || ligne.description}</td>
-                  <td>{expected > 0 ? expected : 'N/A'}</td>
-                  <td>{received}</td>
-                  <td>{gap}</td>
-                  <td>{status}</td>
-                </tr>
-              );
-            })}
-            {Array.from({ length: Math.max(0, 10 - (br.lignes?.length || 0)) }).map((_, index) => (
-              <tr key={`empty-${index}`} className="invoice-empty-row">
-                <td>&nbsp;</td><td></td><td></td><td></td><td></td>
+        {printConfig.blocks.table !== false && (
+          <table className="invoice-print-table">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Qté attendue</th>
+                <th>Qté reçue</th>
+                <th>Écart</th>
+                <th>Statut ligne</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {br.lignes?.map((ligne) => {
+                const expected = Number(ligne.quantite_attendue || 0);
+                const received = Number(ligne.quantite_recue || 0);
+                const gap = expected > 0 ? received - expected : received;
+                const status = expected > 0 && received < expected
+                  ? 'Partielle'
+                  : expected > 0 && received > expected
+                    ? 'Surplus'
+                    : 'Conforme';
 
-        <section className="invoice-print-notes">
-          <p className="font-bold">Validation stock :</p>
-          <p>Ce bon de réception confirme les quantités reçues et enregistrées dans le stock.</p>
-        </section>
+                return (
+                  <tr key={ligne.id}>
+                    <td>{ligne.produit_reference ? `${ligne.produit_reference} - ` : ''}{ligne.produit_nom || ligne.description}</td>
+                    <td>{expected > 0 ? expected : 'N/A'}</td>
+                    <td>{received}</td>
+                    <td>{gap}</td>
+                    <td>{status}</td>
+                  </tr>
+                );
+              })}
+              {Array.from({ length: Math.max(0, 10 - (br.lignes?.length || 0)) }).map((_, index) => (
+                <tr key={`empty-${index}`} className="invoice-empty-row">
+                  <td>&nbsp;</td><td></td><td></td><td></td><td></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
 
-        <footer className="invoice-print-footer">
-          <div><strong>Siège social</strong><p>Mon Entreprise</p><p>22, Avenue Voltaire</p><p>13000 Marseille</p></div>
-          <div><strong>Coordonnées</strong><p>Service réception</p><p>Téléphone : +33 4 92 99 99 99</p><p>E-mail : stock@monentreprise.com</p></div>
-          <div><strong>Contrôle</strong><p>Magasinier : {br.user?.nom || ''} {br.user?.prenom || ''}</p><p>Document : {br.numero}</p><p>Statut : {br.statut}</p></div>
-        </footer>
+        {printConfig.blocks.notes !== false && (
+          <section className="invoice-print-notes">
+            <p className="font-bold">Validation stock :</p>
+            <p>Ce bon de réception confirme les quantités reçues et enregistrées dans le stock.</p>
+          </section>
+        )}
+
+        <PrintableDocumentFooter company={company} roleLabel="Coordonnées" contactLabel="Service réception" contactValue={company?.telephone} blocks={printConfig.blocks} layout={printConfig.layout} />
       </div>
     </div>
     </>

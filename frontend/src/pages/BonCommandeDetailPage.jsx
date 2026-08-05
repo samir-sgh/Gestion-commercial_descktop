@@ -9,8 +9,12 @@ import bonsCommandeApi from '../api/bonsCommande';
 import StatusBadge from '../components/shared/StatusBadge';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
+import PrintableDocumentHeader from '../components/print/PrintableDocumentHeader';
+import PrintableDocumentFooter from '../components/print/PrintableDocumentFooter';
 import toast from 'react-hot-toast';
 import { formatMontant } from '../utils/formatters';
+import useSettingsStore from '../store/settingsStore';
+import { getPrintableDocConfig } from '../utils/printTemplates';
 
 export default function BonCommandeDetailPage() {
   const { id } = useParams();
@@ -21,6 +25,8 @@ export default function BonCommandeDetailPage() {
   const [dialogConfig, setDialogConfig] = useState(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const company = useSettingsStore((state) => state.general);
+  const printConfig = getPrintableDocConfig(company, 'bc');
 
   const fetchBc = async () => {
     try {
@@ -301,92 +307,89 @@ export default function BonCommandeDetailPage() {
     </div>
     <div className="document-print-area print-only">
       <div className="invoice-print-sheet">
-        <header className="invoice-print-header">
-          <div>
-            <h2>Mon Entreprise</h2>
-            <p>22, Avenue Voltaire</p>
-            <p>13000 Marseille</p>
-            <p>N° Siret ou Siret : 1234567-8</p>
-            <p>N° TVA intra. : FRXX 999999999</p>
-          </div>
-          <div className="invoice-print-title">
-            <h1>BON DE COMMANDE</h1>
-          </div>
-        </header>
+        <PrintableDocumentHeader company={company} title="BON DE COMMANDE" layout={printConfig.layout} logoPosition={printConfig.logoPosition} blocks={printConfig.blocks} />
 
-        <section className="invoice-print-meta-row">
-          <div className="invoice-print-client">
-            <p className="font-bold">Fournisseur :</p>
-            <p className="font-bold">{fournisseurName}</p>
-            {bc.fournisseur?.adresse && <p>{bc.fournisseur.adresse}</p>}
-            {[bc.fournisseur?.code_postal, bc.fournisseur?.ville].filter(Boolean).length > 0 && (
-              <p>{[bc.fournisseur?.code_postal, bc.fournisseur?.ville].filter(Boolean).join(' ')}</p>
+        {(printConfig.blocks.client !== false || printConfig.blocks.meta !== false) && (
+          <section className="invoice-print-meta-row">
+            {printConfig.blocks.client !== false && (
+              <div className="invoice-print-client">
+                <p className="font-bold">Fournisseur :</p>
+                <p className="font-bold">{fournisseurName}</p>
+                {bc.fournisseur?.adresse && <p>{bc.fournisseur.adresse}</p>}
+                {[bc.fournisseur?.code_postal, bc.fournisseur?.ville].filter(Boolean).length > 0 && (
+                  <p>{[bc.fournisseur?.code_postal, bc.fournisseur?.ville].filter(Boolean).join(' ')}</p>
+                )}
+                {bc.fournisseur?.ice && <p>ICE : {bc.fournisseur.ice}</p>}
+              </div>
             )}
-            {bc.fournisseur?.ice && <p>ICE : {bc.fournisseur.ice}</p>}
-          </div>
-          <div className="invoice-print-meta">
-            <div><span>Date :</span><strong>{formatDate(bc.date_emission || bc.created_at)}</strong></div>
-            <div><span>Numéro :</span><strong>{bc.numero}</strong></div>
-            <div><span>Livraison cible :</span><strong>{formatDate(bc.date_livraison_prevue)}</strong></div>
-            <div><span>Statut :</span><strong>{bc.statut}</strong></div>
-            <div><span>Référence :</span><strong>{bc.id}</strong></div>
-          </div>
-        </section>
+            {printConfig.blocks.meta !== false && (
+              <div className="invoice-print-meta">
+                <div><span>Date :</span><strong>{formatDate(bc.date_emission || bc.created_at)}</strong></div>
+                <div><span>Numéro :</span><strong>{bc.numero}</strong></div>
+                <div><span>Livraison cible :</span><strong>{formatDate(bc.date_livraison_prevue)}</strong></div>
+                <div><span>Statut :</span><strong>{bc.statut}</strong></div>
+                {printConfig.blocks.reference !== false && <div><span>Référence :</span><strong>{bc.id}</strong></div>}
+              </div>
+            )}
+          </section>
+        )}
 
-        <section className="invoice-print-notes">
-          <p className="font-bold">Informations additionnelles :</p>
-          <p>{bc.notes || 'Merci de confirmer les disponibilités et délais de livraison.'}</p>
-        </section>
+        {printConfig.blocks.notes !== false && (
+          <section className="invoice-print-notes">
+            <p className="font-bold">Informations additionnelles :</p>
+            <p>{bc.notes || 'Merci de confirmer les disponibilités et délais de livraison.'}</p>
+          </section>
+        )}
 
-        <table className="invoice-print-table">
-          <thead>
-            <tr>
-              <th>Description</th>
-              <th>Quantité</th>
-              <th>Qté reçue</th>
-              <th>Prix unitaire HT</th>
-              <th>% TVA</th>
-              <th>Total TVA</th>
-              <th>Total TTC</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bc.lignes?.map((ligne) => {
-              const lineHt = Number(ligne.total_ht || 0);
-              const lineTva = Number(ligne.total_tva || lineHt * (Number(ligne.tva || 0) / 100));
-              const lineTtc = Number(ligne.total_ttc || lineHt + lineTva);
-
-              return (
-                <tr key={ligne.id}>
-                  <td>{ligne.produit_reference ? `${ligne.produit_reference} - ` : ''}{ligne.produit_nom || ligne.description}</td>
-                  <td>{ligne.quantite}</td>
-                  <td>{ligne.quantite_recue || 0}</td>
-                  <td>{formatMontant(ligne.prix_unitaire_ht)}</td>
-                  <td>{Number(ligne.tva || 0)} %</td>
-                  <td>{formatMontant(lineTva)}</td>
-                  <td>{formatMontant(lineTtc)}</td>
-                </tr>
-              );
-            })}
-            {Array.from({ length: Math.max(0, 8 - (bc.lignes?.length || 0)) }).map((_, index) => (
-              <tr key={`empty-${index}`} className="invoice-empty-row">
-                <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+        {printConfig.blocks.table !== false && (
+          <table className="invoice-print-table">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Quantité</th>
+                <th>Qté reçue</th>
+                <th>Prix unitaire HT</th>
+                <th>% TVA</th>
+                <th>Total TVA</th>
+                <th>Total TTC</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {bc.lignes?.map((ligne) => {
+                const lineHt = Number(ligne.total_ht || 0);
+                const lineTva = Number(ligne.total_tva || lineHt * (Number(ligne.tva || 0) / 100));
+                const lineTtc = Number(ligne.total_ttc || lineHt + lineTva);
 
-        <section className="invoice-print-totals">
-          <div><span>Total HT</span><strong>{formatMontant(bc.total_ht)}</strong></div>
-          <div><span>Total TVA</span><strong>{formatMontant(bc.total_tva)}</strong></div>
-          <div className="invoice-print-grand-total"><span>Total TTC</span><strong>{formatMontant(bc.total_ttc)}</strong></div>
-        </section>
+                return (
+                  <tr key={ligne.id}>
+                    <td>{ligne.produit_reference ? `${ligne.produit_reference} - ` : ''}{ligne.produit_nom || ligne.description}</td>
+                    <td>{ligne.quantite}</td>
+                    <td>{ligne.quantite_recue || 0}</td>
+                    <td>{formatMontant(ligne.prix_unitaire_ht)}</td>
+                    <td>{Number(ligne.tva || 0)} %</td>
+                    <td>{formatMontant(lineTva)}</td>
+                    <td>{formatMontant(lineTtc)}</td>
+                  </tr>
+                );
+              })}
+              {Array.from({ length: Math.max(0, 8 - (bc.lignes?.length || 0)) }).map((_, index) => (
+                <tr key={`empty-${index}`} className="invoice-empty-row">
+                  <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
 
-        <footer className="invoice-print-footer">
-          <div><strong>Siège social</strong><p>Mon Entreprise</p><p>22, Avenue Voltaire</p><p>13000 Marseille</p></div>
-          <div><strong>Coordonnées</strong><p>Service achats</p><p>Téléphone : +33 4 92 99 99 99</p><p>E-mail : achats@monentreprise.com</p></div>
-          <div><strong>Détails bancaires</strong><p>Banque NP Paribas</p><p>IBAN FR23 4112 4098 4098 23</p><p>SWIFT/BIC FRHHCCXX1001</p></div>
-        </footer>
+        {printConfig.blocks.totals !== false && (
+          <section className="invoice-print-totals">
+            <div><span>Total HT</span><strong>{formatMontant(bc.total_ht)}</strong></div>
+            <div><span>Total TVA</span><strong>{formatMontant(bc.total_tva)}</strong></div>
+            <div className="invoice-print-grand-total"><span>Total TTC</span><strong>{formatMontant(bc.total_ttc)}</strong></div>
+          </section>
+        )}
+
+        <PrintableDocumentFooter company={company} roleLabel="Coordonnées" contactLabel="Service achats" contactValue={company?.telephone} blocks={printConfig.blocks} layout={printConfig.layout} />
       </div>
     </div>
     </>

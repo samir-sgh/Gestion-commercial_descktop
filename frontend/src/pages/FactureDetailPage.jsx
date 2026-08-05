@@ -10,10 +10,14 @@ import StatusBadge from '../components/shared/StatusBadge';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import PaiementModal from '../components/factures/PaiementModal';
+import PrintableDocumentHeader from '../components/print/PrintableDocumentHeader';
+import PrintableDocumentFooter from '../components/print/PrintableDocumentFooter';
 import toast from 'react-hot-toast';
 import { cn } from '../lib/utils';
 import { formatMontant } from '../utils/formatters';
 import { formatClientName } from '../utils/clientName';
+import useSettingsStore from '../store/settingsStore';
+import { getPrintableDocConfig } from '../utils/printTemplates';
 
 export default function FactureDetailPage() {
   const { id } = useParams();
@@ -24,6 +28,8 @@ export default function FactureDetailPage() {
   const [dialogConfig, setDialogConfig] = useState(null);
   const [showPaiementModal, setShowPaiementModal] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const company = useSettingsStore((state) => state.general);
+  const printConfig = getPrintableDocConfig(company, 'facture');
 
   const fetchFacture = async () => {
     try {
@@ -281,111 +287,92 @@ export default function FactureDetailPage() {
 
       <div className="document-print-area print-only">
         <div className="invoice-print-sheet">
-          <header className="invoice-print-header">
-            <div>
-              <h2>Mon Entreprise</h2>
-              <p>22, Avenue Voltaire</p>
-              <p>13000 Marseille</p>
-              <p>N° Siret ou Siret : 1234567-8</p>
-              <p>N° TVA intra. : FRXX 999999999</p>
-            </div>
+          <PrintableDocumentHeader company={company} title="FACTURE" layout={printConfig.layout} logoPosition={printConfig.logoPosition} blocks={printConfig.blocks} />
 
-            <div className="invoice-print-title">
-              <h1>FACTURE</h1>
-            </div>
-          </header>
-
-          <section className="invoice-print-meta-row">
-            <div className="invoice-print-client">
-              <p className="font-bold">Client :</p>
-              <p className="font-bold">{clientName}</p>
-              {facture.client?.adresse && <p>{facture.client.adresse}</p>}
-              {[facture.client?.code_postal, facture.client?.ville].filter(Boolean).length > 0 && (
-                <p>{[facture.client?.code_postal, facture.client?.ville].filter(Boolean).join(' ')}</p>
+          {(printConfig.blocks.client !== false || printConfig.blocks.meta !== false) && (
+            <section className="invoice-print-meta-row">
+              {printConfig.blocks.client !== false && (
+                <div className="invoice-print-client">
+                  <p className="font-bold">Client :</p>
+                  <p className="font-bold">{clientName}</p>
+                  {facture.client?.adresse && <p>{facture.client.adresse}</p>}
+                  {[facture.client?.code_postal, facture.client?.ville].filter(Boolean).length > 0 && (
+                    <p>{[facture.client?.code_postal, facture.client?.ville].filter(Boolean).join(' ')}</p>
+                  )}
+                  {facture.client?.ice && <p>ICE : {facture.client.ice}</p>}
+                </div>
               )}
-              {facture.client?.ice && <p>ICE : {facture.client.ice}</p>}
-            </div>
 
-            <div className="invoice-print-meta">
-              <div><span>Date :</span><strong>{formatDate(facture.date_emission)}</strong></div>
-              <div><span>Numéro de facture :</span><strong>{facture.numero}</strong></div>
-              <div><span>Échéance :</span><strong>{formatDate(facture.date_echeance)}</strong></div>
-              <div><span>Paiement :</span><strong>{paymentDelayDays !== null ? `${paymentDelayDays} jours` : '—'}</strong></div>
-              <div><span>Référence :</span><strong>{facture.id}</strong></div>
-            </div>
-          </section>
+              {printConfig.blocks.meta !== false && (
+                <div className="invoice-print-meta">
+                  <div><span>Date :</span><strong>{formatDate(facture.date_emission)}</strong></div>
+                  <div><span>Numéro de facture :</span><strong>{facture.numero}</strong></div>
+                  <div><span>Échéance :</span><strong>{formatDate(facture.date_echeance)}</strong></div>
+                  <div><span>Paiement :</span><strong>{paymentDelayDays !== null ? `${paymentDelayDays} jours` : '—'}</strong></div>
+                  {printConfig.blocks.reference !== false && <div><span>Référence :</span><strong>{facture.id}</strong></div>}
+                </div>
+              )}
+            </section>
+          )}
 
-          <section className="invoice-print-notes">
-            <p className="font-bold">Informations additionnelles :</p>
-            <p>{facture.notes_client || 'Service Après Vente : Garantie 1 an.'}</p>
-          </section>
+          {printConfig.blocks.notes !== false && (
+            <section className="invoice-print-notes">
+              <p className="font-bold">Informations additionnelles :</p>
+              <p>{facture.notes_client || 'Service Après Vente : Garantie 1 an.'}</p>
+            </section>
+          )}
 
-          <table className="invoice-print-table">
-            <thead>
-              <tr>
-                <th>Description</th>
-                <th>Quantité</th>
-                <th>Unité</th>
-                <th>Prix unitaire HT</th>
-                <th>% TVA</th>
-                <th>Total TVA</th>
-                <th>Total TTC</th>
-              </tr>
-            </thead>
-            <tbody>
-              {facture.lignes?.map((ligne) => {
-                const lineHt = Number(ligne.total_ht || 0);
-                const lineTva = Number(ligne.total_tva || lineHt * (Number(ligne.tva || 0) / 100));
-                const lineTtc = Number(ligne.total_ttc || lineHt + lineTva);
-
-                return (
-                  <tr key={ligne.id}>
-                    <td>{ligne.description}</td>
-                    <td>{ligne.quantite}</td>
-                    <td>{ligne.produit?.unite_abreviation || ligne.unite_abreviation || 'pcs'}</td>
-                    <td>{formatMontant(ligne.prix_unitaire_ht)}</td>
-                    <td>{Number(ligne.tva || 0)} %</td>
-                    <td>{formatMontant(lineTva)}</td>
-                    <td>{formatMontant(lineTtc)}</td>
-                  </tr>
-                );
-              })}
-              {Array.from({ length: Math.max(0, 8 - (facture.lignes?.length || 0)) }).map((_, index) => (
-                <tr key={`empty-${index}`} className="invoice-empty-row">
-                  <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+          {printConfig.blocks.table !== false && (
+            <table className="invoice-print-table">
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th>Quantité</th>
+                  <th>Unité</th>
+                  <th>Prix unitaire HT</th>
+                  <th>% TVA</th>
+                  <th>Total TVA</th>
+                  <th>Total TTC</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {facture.lignes?.map((ligne) => {
+                  const lineHt = Number(ligne.total_ht || 0);
+                  const lineTva = Number(ligne.total_tva || lineHt * (Number(ligne.tva || 0) / 100));
+                  const lineTtc = Number(ligne.total_ttc || lineHt + lineTva);
 
-          <section className="invoice-print-totals">
-            <div><span>Total HT</span><strong>{formatMontant(facture.total_ht)}</strong></div>
-            <div><span>Total TVA</span><strong>{formatMontant(facture.total_tva)}</strong></div>
-            <div className="invoice-print-grand-total"><span>Total TTC</span><strong>{formatMontant(facture.total_ttc)}</strong></div>
-            {montantPaye > 0 && <div><span>Montant payé</span><strong>-{formatMontant(montantPaye)}</strong></div>}
-            {resteAPayer > 0 && <div><span>Reste à payer</span><strong>{formatMontant(resteAPayer)}</strong></div>}
-          </section>
+                  return (
+                    <tr key={ligne.id}>
+                      <td>{ligne.description}</td>
+                      <td>{ligne.quantite}</td>
+                      <td>{ligne.produit?.unite_abreviation || ligne.unite_abreviation || 'pcs'}</td>
+                      <td>{formatMontant(ligne.prix_unitaire_ht)}</td>
+                      <td>{Number(ligne.tva || 0)} %</td>
+                      <td>{formatMontant(lineTva)}</td>
+                      <td>{formatMontant(lineTtc)}</td>
+                    </tr>
+                  );
+                })}
+                {Array.from({ length: Math.max(0, 8 - (facture.lignes?.length || 0)) }).map((_, index) => (
+                  <tr key={`empty-${index}`} className="invoice-empty-row">
+                    <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
 
-          <footer className="invoice-print-footer">
-            <div>
-              <strong>Siège social</strong>
-              <p>Mon Entreprise</p>
-              <p>22, Avenue Voltaire</p>
-              <p>13000 Marseille</p>
-            </div>
-            <div>
-              <strong>Coordonnées</strong>
-              <p>Service commercial</p>
-              <p>Téléphone : +33 4 92 99 99 99</p>
-              <p>E-mail : contact@monentreprise.com</p>
-            </div>
-            <div>
-              <strong>Détails bancaires</strong>
-              <p>Banque NP Paribas</p>
-              <p>IBAN FR23 4112 4098 4098 23</p>
-              <p>SWIFT/BIC FRHHCCXX1001</p>
-            </div>
-          </footer>
+          {printConfig.blocks.totals !== false && (
+            <section className="invoice-print-totals">
+              <div><span>Total HT</span><strong>{formatMontant(facture.total_ht)}</strong></div>
+              <div><span>Total TVA</span><strong>{formatMontant(facture.total_tva)}</strong></div>
+              <div className="invoice-print-grand-total"><span>Total TTC</span><strong>{formatMontant(facture.total_ttc)}</strong></div>
+              {montantPaye > 0 && <div><span>Montant payé</span><strong>-{formatMontant(montantPaye)}</strong></div>}
+              {resteAPayer > 0 && <div><span>Reste à payer</span><strong>{formatMontant(resteAPayer)}</strong></div>}
+            </section>
+          )}
+
+          <PrintableDocumentFooter company={company} roleLabel="Coordonnées" contactLabel="Service commercial" contactValue={company?.telephone} blocks={printConfig.blocks} layout={printConfig.layout} />
         </div>
       </div>
     </div>
